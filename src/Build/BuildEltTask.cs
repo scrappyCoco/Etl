@@ -42,6 +42,16 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
     private readonly Regex BatchColumnMarkerRegex = new("C4F[.]ETL[.]BatchColumns:\\s*(?<value>[^\r\n]+)", RegexOptions.Compiled);
 
     /// <summary>
+    /// Regex pattern to match trailing spaces and tabs at the end of a line.
+    /// </summary>
+    private static readonly Regex TrailingWhitespaceRegex = new(@"[ \t]+(?=\r?\n)", RegexOptions.Compiled);
+
+    /// <summary>
+    /// Replaces CRLF line endings with LF to make the generated output platform independent.
+    /// </summary>
+    private static string NormalizeNewLines(string value) => value.Replace("\r\n", "\n");
+
+    /// <summary>
     /// Path to the source DACPAC file containing database schema definitions.
     /// </summary>
     /// <value>Must be a valid DACPAC file path</value>
@@ -131,20 +141,23 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
             string outputConfigFileName = pipelineConfiguration.ProcedureName + "." + C4fEtlGeneratorOutputFormat;
             string outputConfigFilePath = Path.Combine(C4FEtlGeneratorOutputEtlConfig, outputConfigFileName);
             string? configContent = null;
+            Encoding outputEncoding;
             if (outputFormat == OutputFormat.Json)
             {
                 configContent = JsonSerializer.Serialize(pipelineConfiguration, options);
+                outputEncoding = new UTF8Encoding(false);
             }
             else
             {
-                
+
                 XmlSerializer serializer = new(typeof(PipelineConfiguration));
                 using StringWriter stringWriter = new();
                 serializer.Serialize(stringWriter, pipelineConfiguration);
                 configContent = stringWriter.ToString();
+                outputEncoding = Encoding.Unicode;
             }
 
-            FileSystemProvider.WriteAllText(outputConfigFilePath, configContent);
+            FileSystemProvider.WriteAllText(outputConfigFilePath, configContent, outputEncoding);
         }
 
         return true;
@@ -219,7 +232,7 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
 
                 string tableName = string.Join(".", tableIdentifier.Parts);
                 string columnName = pathToColumn.Last();
-                
+
                 if (!table.GetChildren().Any(c => c.Name.Parts.Last() == columnName))
                 {
                     Log.LogError($"Column \"{columnName}\" not found in table \"{tableName}\".");
@@ -297,6 +310,8 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
             var beginEndBlock = searchElementVisitor.FoundElements.FirstOrDefault();
 
             generator.GenerateScript(beginEndBlock, out string patchedProcedure);
+            patchedProcedure = NormalizeNewLines(patchedProcedure);
+            patchedProcedure = TrailingWhitespaceRegex.Replace(patchedProcedure, string.Empty);
             PipelineConfiguration pipelineConfiguration = new()
             {
                 ProcedureName = procedure.Name.Parts.Last(),
@@ -318,7 +333,7 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
     static string GenerateSelectStatementForMainTable(string tableName, ColumnDefinition[] columns, int batchSize, string batchColumnName)
     {
         Template template = new("""
-            SELECT TOP (<batchSize>) WITH TIES <columns: {col | <col>}; separator=", ">
+            SELECT TOP (<batchSize>) WITH TIES <columns: {col | <col>}; separator=",\n">
             FROM <tableName> WHERE @Min \< <batchColumnName>
             ORDER BY <batchColumnName> ASC;
             """);
@@ -330,7 +345,7 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
         template.Add("tableName", tableName);
         template.Add("batchColumnName", batchColumnName);
 
-        return template.Render();
+        return NormalizeNewLines(template.Render());
     }
 
     /// <summary>
@@ -342,7 +357,7 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
     static string GenerateSelectStatementForSecondaryTable(string tableName, ColumnDefinition[] columns, string batchColumnName)
     {
         Template template = new(
-            "SELECT <columns: {col | <col.name>}; separator=\", \"> FROM <tableName> WHERE <batchColumnName> BETWEEN @Min AND @Max;");
+            "SELECT <columns: {col | <col.name>}; separator=\",\n\"> FROM <tableName> WHERE <batchColumnName> BETWEEN @Min AND @Max;");
 
         var columnNames = columns.Select(col => new { name = $"[{col.Name}]" }).ToList();
 
@@ -350,7 +365,7 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
         template.Add("tableName", tableName);
         template.Add("batchColumnName", batchColumnName);
 
-        return template.Render();
+        return NormalizeNewLines(template.Render());
     }
 
     /// <summary>
@@ -362,7 +377,7 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
     static string GenerateCreateTableDefinition(string tempTableName, ColumnDefinition[] columns)
     {
         Template template = new(
-            "CREATE TABLE <tempTableName> (<columns: {col | <col.line>}; separator=\", \">);"
+            "CREATE TABLE <tempTableName> (<columns: {col | <col.line>}; separator=\",\n\">);"
         );
 
         List<string> columnLines = new List<string>(columns.Length);
@@ -385,7 +400,7 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
         template.Add("tempTableName", tempTableName);
         template.Add("columns", columnLines.Select(line => new { line }).ToList());
 
-        return template.Render();
+        return NormalizeNewLines(template.Render());
     }
 
     /// <summary>

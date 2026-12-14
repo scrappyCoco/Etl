@@ -1,21 +1,21 @@
 {
   "ProcedureName": "MergePayment",
-  "EtlSql": "BEGIN\n    INSERT INTO dbo.Currency (IsoCode)\n    SELECT Currency\n    FROM   #Payment\n    EXCEPT\n    SELECT IsoCode\n    FROM   dbo.Currency;\n    MERGE INTO dbo.Payment\n     AS Target\n    USING (SELECT Payment.PaymentId,\n                  Payment.Sum,\n                  Currency.CurrencyId,\n                  Payment.BatchDt AS ModifyDt\n           FROM   #Payment AS Payment\n                  INNER JOIN\n                  dbo.Currency\n                  ON Currency.IsoCode = Payment.Currency) AS Source ON Source.PaymentId = Target.PaymentId\n    WHEN NOT MATCHED THEN INSERT (PaymentId, Sum, CurrencyId, ModifyDt) VALUES (Source.PaymentId, Source.Sum, Source.CurrencyId, Source.ModifyDt)\n    WHEN MATCHED THEN UPDATE \n    SET Target.Sum        = Source.Sum,\n        Target.CurrencyId = Source.CurrencyId;\n    DELETE Target\n    FROM   dbo.PaymentItem AS Target\n    WHERE  Target.PaymentId IN (SELECT ModifiedPayment.PaymentId\n                                FROM   #Payment AS ModifiedPayment);\n    INSERT INTO dbo.PaymentItem (PaymentId, Article, Quantity, Price)\n    SELECT Payment.PaymentId,\n           PaymentItem.Article,\n           PaymentItem.Quantity,\n           PaymentItem.Price\n    FROM   #PaymentItem AS PaymentItem\n           INNER JOIN\n           #Payment AS Payment\n           ON Payment.BatchDt = PaymentItem.BatchDt\n              AND Payment.BatchRowId = PaymentItem.ParentRowId;\nEND",
+  "EtlSql": "BEGIN\n    INSERT INTO dbo.Currency (IsoCode)\n    SELECT Currency\n    FROM   #Payment\n    EXCEPT\n    SELECT IsoCode\n    FROM   dbo.Currency;\n    MERGE INTO dbo.Payment\n     AS Target\n    USING (SELECT Payment.PaymentId,\n                  Payment.Sum,\n                  Currency.CurrencyId,\n                  Payment.BatchDt AS ModifyDt\n           FROM   #Payment AS Payment\n                  INNER JOIN\n                  dbo.Currency\n                  ON Currency.IsoCode = Payment.Currency) AS Source ON Source.PaymentId = Target.PaymentId\n    WHEN NOT MATCHED THEN INSERT (PaymentId, Sum, CurrencyId, ModifyDt) VALUES (Source.PaymentId, Source.Sum, Source.CurrencyId, Source.ModifyDt)\n    WHEN MATCHED THEN UPDATE\n    SET Target.Sum        = Source.Sum,\n        Target.CurrencyId = Source.CurrencyId;\n    DELETE Target\n    FROM   dbo.PaymentItem AS Target\n    WHERE  Target.PaymentId IN (SELECT ModifiedPayment.PaymentId\n                                FROM   #Payment AS ModifiedPayment);\n    INSERT INTO dbo.PaymentItem (PaymentId, Article, Quantity, Price)\n    SELECT Payment.PaymentId,\n           PaymentItem.Article,\n           PaymentItem.Quantity,\n           PaymentItem.Price\n    FROM   #PaymentItem AS PaymentItem\n           INNER JOIN\n           #Payment AS Payment\n           ON Payment.BatchDt = PaymentItem.BatchDt\n              AND Payment.BatchRowId = PaymentItem.ParentRowId;\nEND",
   "TableDefinitions": [
     {
       "StageTableName": "stage.Payment",
       "TempTableName": "#Payment",
       "IsMain": true,
-      "SelectStatement": "SELECT TOP (1005) WITH TIES [BatchDt], [BatchRowId], [PaymentId], [Sum], [Currency]\nFROM stage.Payment WHERE @Min \u003C BatchDt\nORDER BY BatchDt ASC;",
-      "CreateTempTableStatement": "CREATE TABLE #Payment (    [BatchDt] datetime2(3),     [BatchRowId] bigint,     [PaymentId] uniqueidentifier,     [Sum] decimal(20, 4),     [Currency] char(3));",
+      "SelectStatement": "SELECT TOP (1005) WITH TIES [BatchDt],\n[BatchRowId],\n[PaymentId],\n[Sum],\n[Currency]\nFROM stage.Payment WHERE @Min \u003C BatchDt\nORDER BY BatchDt ASC;",
+      "CreateTempTableStatement": "CREATE TABLE #Payment (    [BatchDt] datetime2(3),\n    [BatchRowId] bigint,\n    [PaymentId] uniqueidentifier,\n    [Sum] decimal(20, 4),\n    [Currency] char(3));",
       "SelectBatchStatement": "SELECT MIN(BatchDt) AS MinValue, MAX(BatchDt) AS MaxValue FROM #Payment"
     },
     {
       "StageTableName": "stage.PaymentItem",
       "TempTableName": "#PaymentItem",
       "IsMain": false,
-      "SelectStatement": "SELECT [BatchDt], [BatchRowId], [ParentRowId], [Article], [Quantity], [Price] FROM stage.PaymentItem WHERE BatchDt BETWEEN @Min AND @Max;",
-      "CreateTempTableStatement": "CREATE TABLE #PaymentItem (    [BatchDt] datetime2(3),     [BatchRowId] bigint,     [ParentRowId] bigint,     [Article] varchar(50),     [Quantity] int,     [Price] decimal(18, 2));",
+      "SelectStatement": "SELECT [BatchDt],\n[BatchRowId],\n[ParentRowId],\n[Article],\n[Quantity],\n[Price] FROM stage.PaymentItem WHERE BatchDt BETWEEN @Min AND @Max;",
+      "CreateTempTableStatement": "CREATE TABLE #PaymentItem (    [BatchDt] datetime2(3),\n    [BatchRowId] bigint,\n    [ParentRowId] bigint,\n    [Article] varchar(50),\n    [Quantity] int,\n    [Price] decimal(18, 2));",
       "SelectBatchStatement": "SELECT MIN(BatchDt) AS MinValue, MAX(BatchDt) AS MaxValue FROM #PaymentItem"
     }
   ]
