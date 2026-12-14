@@ -39,8 +39,8 @@ public class BuildEtlTaskTest
 
         Assert.Empty(logErrors);
 
-        string actualGeneratedEtlConfig = fileProvider.ReadAllText(Path.Combine(outputEtlConfig, "MergePayment." + configFileFormat));
-        string expectedEtlConfig = File.ReadAllText(Path.Combine(TestDataRoot, "Expected/MergePayment." + configFileFormat));
+        string actualGeneratedEtlConfig = fileProvider.ReadAllText(Path.Combine(outputEtlConfig, "MergePayment." + configFileFormat)).Replace("\r\n", "\n");
+        string expectedEtlConfig = File.ReadAllText(Path.Combine(TestDataRoot, "Expected/MergePayment." + configFileFormat)).Replace("\r\n", "\n");
         Assert.Equal(expectedEtlConfig, actualGeneratedEtlConfig);
     }
 }
