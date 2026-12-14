@@ -32,12 +32,4 @@ dotnet build ./test/TestData/CoreDb/CoreDb.sqlproj --configuration Release --no-
 dotnet test ./test/BuildTest/BuildTest.csproj
 dotnet test ./test/IntegrationTest/IntegrationTest.csproj
 
-branchName=`git rev-parse --abbrev-ref HEAD`
-tagWithVersion=`git tag --points-at HEAD | grep 'v[0-9]*.[0-9]*.[0-9]*' || echo ""`
-
 echo "${semVer}"
-if [ "$branchName" = "main" ] && ! [ "$tagWithVersion" == "" ]
-then
-    dotnet nuget push ./src/Build/bin/Release/Coding4Fun.Etl.Build.$semVer.nupkg -k $NUGET_API_KEY -s https://api.nuget.org/v3/index.json
-    dotnet nuget push ./src/Launcher/bin/Release/Coding4Fun.Etl.Launcher.$semVer.nupkg -k $NUGET_API_KEY -s https://api.nuget.org/v3/index.json
-fi

@@ -3,7 +3,10 @@
 
 name: .NET
 
-on: [push]
+on:
+  push:
+    branches: [ '**' ]
+    tags: [ 'v[0-9]+.[0-9]+.[0-9]+' ]
 
 jobs:
   build:
@@ -19,6 +22,13 @@ jobs:
       with:
         dotnet-version: 8.0.x
     - name: Build
+      run: ./Build.sh
+    - name: Publish to nuget.org
+      if: startsWith(github.ref, 'refs/tags/v')
       env:
         NUGET_API_KEY: ${{ secrets.NUGET_API_KEY }}
-      run: ./Build.sh
+        TAG_VERSION: ${{ github.ref_name }}
+      run: |
+        version="${TAG_VERSION#v}"
+        dotnet nuget push "./src/Build/bin/Release/Coding4Fun.Etl.Build.${version}.nupkg" -k "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json
+        dotnet nuget push "./src/Launcher/bin/Release/Coding4Fun.Etl.Launcher.${version}.nupkg" -k "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json
