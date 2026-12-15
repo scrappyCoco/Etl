@@ -26,6 +26,8 @@ jobs:
       with:
         dotnet-version: 8.0.x
     - name: Build
+      env:
+        C4F_PACKAGE_VERSION: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
       run: ./Build.sh
     - name: NuGet login (OIDC -> temp API key)
       if: startsWith(github.ref, 'refs/tags/v')
@@ -40,5 +42,17 @@ jobs:
         NUGET_API_KEY: ${{ steps.login.outputs.NUGET_API_KEY }}
       run: |
         version="${TAG_VERSION#v}"
-        dotnet nuget push "./src/Build/bin/Release/Coding4Fun.Etl.Build.${version}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
-        dotnet nuget push "./src/Launcher/bin/Release/Coding4Fun.Etl.Launcher.${version}.nupkg" --api-key "$NUGET_API_KEY" --source https://api.nuget.org/v3/index.json
+        buildNupkg=$(find ./src/Build/bin/Release -name "Coding4Fun.Etl.Build.*.nupkg" | head -n 1)
+        launcherNupkg=$(find ./src/Launcher/bin/Release -name "Coding4Fun.Etl.Launcher.*.nupkg" | head -n 1)
+        echo "Build package: $buildNupkg"
+        echo "Launcher package: $launcherNupkg"
+        case "$buildNupkg" in
+          *"Coding4Fun.Etl.Build.${version}.nupkg") ;;
+          *) echo "::error::Built version does not match the tag version ${version}"; exit 1;;
+        esac
+        case "$launcherNupkg" in
+          *"Coding4Fun.Etl.Launcher.${version}.nupkg") ;;
+          *) echo "::error::Built version does not match the tag version ${version}"; exit 1;;
+        esac
+        dotnet nuget push "$buildNupkg" --api-key "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json
+        dotnet nuget push "$launcherNupkg" --api-key "$NUGET_API_KEY" -s https://api.nuget.org/v3/index.json
