@@ -63,9 +63,9 @@ public class SqlServerTargetDb(string connectionString) : ITargetDb
     public async Task<DateTime?> GetLastOffsetAsync(string etlName)
     {
         using SqlCommand selectLastOffsetCommand = new(
-            @"SELECT TOP (1) Value
-            FROM dbo.TableSync
-            WHERE EtlName = @EtlName;", _connection, _transaction);
+            @"SELECT TOP (1) TABLE_SYNC_TIME
+            FROM dbo.TABLE_SYNC
+            WHERE TABLE_SYNC_LABEL = @EtlName;", _connection, _transaction);
 
         selectLastOffsetCommand.Parameters.AddWithValue("@EtlName", etlName);
 
@@ -85,21 +85,24 @@ public class SqlServerTargetDb(string connectionString) : ITargetDb
     }
 
     /// <inheritdoc />
-    public async Task SaveLastOffsetAsync(string etlName, DateTime lastOffset)
+    public async Task SaveLastOffsetAsync(string etlName, DateTime lastOffset, string sourceTable, string batchColumn)
     {
         using SqlCommand insertLastOffsetCommand = new(
-            @"MERGE dbo.TableSync AS Target
-              USING (SELECT @EtlName AS EtlName,
-                            @LastOffset AS [Value],
-                            SYSDATETIME() AS CommitTime) AS Source
-              ON Source.EtlName = Target.EtlName
-              WHEN NOT MATCHED THEN INSERT (EtlName, [Value], [CommitTime])
-                                    VALUES (EtlName, [Value], [CommitTime])
-              WHEN MATCHED THEN UPDATE SET [Value]      = Source.[Value],
-                                           [CommitTime] = Source.[CommitTime];",
+            @"MERGE dbo.TABLE_SYNC AS Target
+              USING (SELECT @EtlName AS TABLE_SYNC_LABEL,
+                            @SourceTable AS TABLE_SYNC_SOURCE,
+                            @BatchColumn AS TABLE_SYNC_COLUMN,
+                            @LastOffset AS TABLE_SYNC_TIME,
+                            (SELECT ISNULL(MAX(TABLE_SYNC_ID), 0) + 1 FROM dbo.TABLE_SYNC WITH (TABLOCKX, HOLDLOCK)) AS TABLE_SYNC_ID) AS Source
+              ON Source.TABLE_SYNC_LABEL = Target.TABLE_SYNC_LABEL
+              WHEN NOT MATCHED THEN INSERT (TABLE_SYNC_ID, TABLE_SYNC_LABEL, TABLE_SYNC_SOURCE, TABLE_SYNC_TARGET, TABLE_SYNC_COLUMN, TABLE_SYNC_TIME)
+                                    VALUES (Source.TABLE_SYNC_ID, Source.TABLE_SYNC_LABEL, Source.TABLE_SYNC_SOURCE, @EtlName, Source.TABLE_SYNC_COLUMN, Source.TABLE_SYNC_TIME)
+              WHEN MATCHED THEN UPDATE SET TABLE_SYNC_TIME = Source.TABLE_SYNC_TIME;",
             _connection, _transaction);
 
         insertLastOffsetCommand.Parameters.AddWithValue("@EtlName", etlName);
+        insertLastOffsetCommand.Parameters.AddWithValue("@SourceTable", sourceTable);
+        insertLastOffsetCommand.Parameters.AddWithValue("@BatchColumn", batchColumn);
         insertLastOffsetCommand.Parameters.Add(new SqlParameter
         {
             ParameterName = "@LastOffset",

@@ -72,6 +72,8 @@ public static class Program
         string configJson = File.ReadAllText(pipelineConfigFile.FullName);
         PipelineConfiguration etlConfiguration = JsonSerializer.Deserialize<PipelineConfiguration>(configJson)!;
 
+        TableDefinition mainTableDefinition = etlConfiguration.TableDefinitions.Single(t => t.IsMain);
+
         DateTime? minRowId = null;
         DateTime? maxRowId = null;
         int copiedRowsCount = 1;
@@ -144,7 +146,10 @@ public static class Program
             {
                 Logger.LogTrace("Executing ETL");
                 await targetDb.ExecuteAsync(etlConfiguration.EtlSql);
-                await targetDb.SaveLastOffsetAsync(etlConfiguration.ProcedureName, maxRowId ?? throw new InvalidOperationException("Offset is null"));
+                await targetDb.SaveLastOffsetAsync(etlConfiguration.ProcedureName,
+                    maxRowId ?? throw new InvalidOperationException("Offset is null"),
+                    mainTableDefinition.StageTableName,
+                    mainTableDefinition.BatchColumnName);
             }
 
             Logger.LogTrace("Committing transaction");

@@ -28,7 +28,9 @@ public interface ITargetDb
     /// </summary>
     /// <param name="etlName">Identifier for the ETL process.</param>
     /// <param name="lastOffset">Timestamp to record as the last synchronization point.</param>
-    Task SaveLastOffsetAsync(string etlName, DateTime lastOffset);
+    /// <param name="sourceTable">Name of the stage table the data is copied from.</param>
+    /// <param name="batchColumn">Name of the batch column used for incremental reading.</param>
+    Task SaveLastOffsetAsync(string etlName, DateTime lastOffset, string sourceTable, string batchColumn);
 
     /// <summary>
     /// Executes a SQL command against the database.

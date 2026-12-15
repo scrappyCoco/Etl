@@ -287,6 +287,7 @@ public class BuildEltTask : Microsoft.Build.Utilities.Task
                     StageTableName = tableName,
                     TempTableName = tempTableName,
                     IsMain = isMainTable,
+                    BatchColumnName = batchColumn,
                     SelectStatement = selectStatement,
                     CreateTempTableStatement = tempTableDdl,
                     SelectBatchStatement = selectBatchStatement

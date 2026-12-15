@@ -6,6 +6,7 @@
       "StageTableName": "stage.Payment",
       "TempTableName": "#Payment",
       "IsMain": true,
+      "BatchColumnName": "BatchDt",
       "SelectStatement": "SELECT TOP (1005) WITH TIES [BatchDt],\n[BatchRowId],\n[PaymentId],\n[Sum],\n[Currency]\nFROM stage.Payment WHERE @Min \u003C BatchDt\nORDER BY BatchDt ASC;",
       "CreateTempTableStatement": "CREATE TABLE #Payment (    [BatchDt] datetime2(3),\n    [BatchRowId] bigint,\n    [PaymentId] uniqueidentifier,\n    [Sum] decimal(20, 4),\n    [Currency] char(3));",
       "SelectBatchStatement": "SELECT MIN(BatchDt) AS MinValue, MAX(BatchDt) AS MaxValue FROM #Payment"
@@ -14,6 +15,7 @@
       "StageTableName": "stage.PaymentItem",
       "TempTableName": "#PaymentItem",
       "IsMain": false,
+      "BatchColumnName": "BatchDt",
       "SelectStatement": "SELECT [BatchDt],\n[BatchRowId],\n[ParentRowId],\n[Article],\n[Quantity],\n[Price] FROM stage.PaymentItem WHERE BatchDt BETWEEN @Min AND @Max;",
       "CreateTempTableStatement": "CREATE TABLE #PaymentItem (    [BatchDt] datetime2(3),\n    [BatchRowId] bigint,\n    [ParentRowId] bigint,\n    [Article] varchar(50),\n    [Quantity] int,\n    [Price] decimal(18, 2));",
       "SelectBatchStatement": "SELECT MIN(BatchDt) AS MinValue, MAX(BatchDt) AS MaxValue FROM #PaymentItem"
