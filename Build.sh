@@ -10,7 +10,7 @@ dotnet tool restore
 # On CI the package version is pinned to the pushed tag (vX.Y.Z -> X.Y.Z),
 # otherwise it is computed by GitVersion.
 if [ -n "$C4F_PACKAGE_VERSION" ]; then
-    semVer="$C4F_PACKAGE_VERSION"
+    semVer="${C4F_PACKAGE_VERSION#v}"
 else
     semVer=`dotnet gitversion /showvariable SemVer`
 fi
